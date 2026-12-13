@@ -395,7 +395,8 @@ function renderAns(el,text,done){
  el.innerHTML=h}
 function setAsk(){
  const ok=!!sample&&!busy;$('#askBtn').disabled=!ok;
- if(sample===null)$('#askNote').textContent="Ask isn't available here. It uses Claude, so open this page on claude.ai while signed in to a Claude account, and allow it to use Claude when asked. Search and Read work without signing in."}
+ if(sample===null){const n=$('#askNote'),a=document.createElement('a');a.href='https://claude.ai/artifact/AvnnPEU9mqttCEEJDEQqzs';a.textContent='the claude.ai version of this page';
+  n.textContent="Ask isn't available here. It uses Claude, so open ";n.append(a," while signed in to a Claude account, and allow it to use Claude when asked. Search and Read work here without signing in.")}}
 async function ask(q){
  if(!sample||busy||!q)return;busy=true;setAsk();$('#starters').hidden=true;
  const qEl=document.createElement('div');qEl.className='q';qEl.textContent=q;

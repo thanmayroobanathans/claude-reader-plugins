@@ -15,6 +15,15 @@ claude plugin install kamasutra-reader@aaroh-reader-plugins
 
 Or inside a Claude Code session: `/plugin marketplace add thanmayroobanathans/claude-reader-plugins`, then `/plugin` to browse and install.
 
+## Website
+
+A browser version for anyone, no install: visitors open their own PDF or TXT (read in the browser, never uploaded), then Ask, Search and Read. The site holds no book text.
+
+- On claude.ai (Ask works for signed-in Claude users): https://claude.ai/artifact/AvnnPEU9mqttCEEJDEQqzs
+- On GitHub Pages (Search and Read for everyone): https://thanmayroobanathans.github.io/claude-reader-plugins/
+
+Source: `docs/index.html`.
+
 ## Use
 
 ```
