@@ -19,8 +19,8 @@ Or inside a Claude Code session: `/plugin marketplace add thanmayroobanathans/cl
 
 A browser version for anyone, no install: visitors open their own PDF or TXT (read in the browser, never uploaded), then Ask, Search and Read. The site holds no book text.
 
-- On claude.ai (Ask works for signed-in Claude users): https://claude.ai/artifact/AvnnPEU9mqttCEEJDEQqzs
-- On GitHub Pages (Search and Read for everyone): https://thanmayroobanathans.github.io/claude-reader-plugins/
+- On claude.ai (Ask uses Claude, for signed-in Claude users): https://claude.ai/artifact/AvnnPEU9mqttCEEJDEQqzs
+- On GitHub Pages (no account needed): https://thanmayroobanathans.github.io/claude-reader-plugins/ . Ask runs the open-source Qwen3 model inside the browser with [WebLLM](https://github.com/mlc-ai/web-llm) (both Apache-2.0), on the reader's own copy. Needs a WebGPU browser (recent Chrome or Edge on a computer, Chrome on recent Android) and a one-time model download of about 1 to 2.3 GB.
 
 Source: `docs/index.html`.
 

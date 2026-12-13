@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kamasutra reader</title>
-<meta name="claude:search" content="A reading room for the Kamasutra where visitors open their own PDF or TXT copy of the book, which stays in their browser. They can ask questions answered only from the book with page citations, run a spelling-tolerant keyword search with highlighted matches, and read page by page with a chapter list. Styled like an Indian palm-leaf manuscript in lac red and leaf gold, a study aid on dharma, artha and kama.">
+<meta name="claude:search" content="A reading room for the Kamasutra where visitors open their own PDF or TXT copy of the book, which stays in their browser. They can ask questions answered only from the book with page citations from an open-source AI running in the browser or from Claude, run a spelling-tolerant keyword search with highlighted matches, and read page by page with a chapter list. Styled like an Indian palm-leaf manuscript in lac red and leaf gold, a study aid on dharma, artha and kama.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Tiro+Devanagari+Sanskrit&family=Yatra+One&display=swap" rel="stylesheet">
@@ -28,7 +28,7 @@ button,.btn{font:600 16px/1 Mukta,sans-serif;min-height:44px;padding:0 18px;bord
 button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--ind);outline-offset:2px}
-input,textarea{font:16px/1.4 Mukta,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:44px;width:100%}
+input,textarea,select{font:16px/1.4 Mukta,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:44px;width:100%}
 .muted{color:var(--muted)}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 
@@ -75,6 +75,7 @@ a.cite,.used a{font-weight:700;text-decoration:none;border-bottom:2px solid curr
 .starters button{font-weight:400;font-size:15px}
 #askForm,#sForm{display:flex;gap:10px;align-items:flex-end}
 #askForm textarea{resize:vertical;min-height:52px}
+#aiPanel{display:grid;gap:10px;justify-items:start}#aiPanel p{margin:0}#aiPanel select{width:100%;max-width:560px}
 
 /* search */
 #results{list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
@@ -178,6 +179,14 @@ footer a{color:var(--lacInk)}
 
   <div class="view" id="v-ask">
    <p class="note" id="askNote">Ask uses Claude, so you need to be signed in to a Claude account on claude.ai. Claude sees only the passages it finds in your book, never the file. Answers cite PDF pages; tap one to open it.</p>
+   <div class="note" id="aiPanel" hidden>
+    <p id="aiInfo"></p>
+    <label for="aiModel" id="aiLbl">AI model</label>
+    <select id="aiModel"><option value="Qwen3-1.7B-q4f16_1-MLC">Qwen3 1.7B: faster, about 1 GB download, needs about 2 GB of graphics memory</option><option value="Qwen3-4B-q4f16_1-MLC">Qwen3 4B: better answers, about 2.3 GB download, needs about 3.5 GB</option></select>
+    <button id="aiStart" type="button">Download and start the AI</button>
+    <div class="prog" id="aiProg" hidden><div class="bar"><i id="aiBar"></i></div><span id="aiText" class="muted"></span></div>
+    <button class="ghost" id="aiRemove" type="button" hidden>Remove the downloaded model</button>
+   </div>
    <div id="thread" aria-live="polite"></div>
    <div class="starters" id="starters">
     <button class="ghost" type="button">What are the three aims of life?</button>
@@ -229,7 +238,7 @@ footer a{color:var(--lacInk)}
 </div></section>
 
 <footer class="band"><div class="wrap">
- <p>This site contains no text from any translation. Your file is read in your browser and kept only on this device until you forget it. Search and Read work without signing in; Ask needs a Claude account.</p>
+ <p>This site contains no text from any translation. Your file is read in your browser and kept only on this device until you forget it. Search and Read work for everyone. Ask runs an open-source AI model inside your browser, or uses Claude on the claude.ai version of this page.</p>
  <p>Page numbers are the PDF's own page numbers, which can differ from those printed in the book. For adult readers. Answers are a study aid, not medical or relationship advice.</p>
 </div></footer>
 
@@ -336,6 +345,7 @@ function route(){
  if(!book)return;let v=location.hash.slice(1)||'ask';const m=/^page-(\d+)$/.exec(v);
  if(m){v='read';showPage(+m[1],true)}else if(v==='read')showPage(cur);
  if(!['ask','search','read'].includes(v))v='ask';
+ if(v==='ask'&&mode==='local')initLocal();
  for(const x of ['ask','search','read']){$('#v-'+x).hidden=x!==v;$('#t-'+x).toggleAttribute('aria-current',x===v);if(x===v)$('#t-'+x).setAttribute('aria-current','page')}}
 function showPage(n,jump){
  const last=book.pages.length;n=Math.min(Math.max(1,n|0),last);cur=n;
@@ -386,23 +396,39 @@ const tools=[
   inputSchema:{type:'object',properties:{from:{type:'integer'},to:{type:'integer'}},required:['from']},
   execute:({from,to})=>{const last=book.pages.length,a=Math.min(Math.max(1,from|0),last),b=Math.min(Math.max(a,(to|0)||a),a+2,last);status(`Reading page ${a}${b>a?'–'+b:''}…`);
    const out=[];for(let n=a;n<=b;n++)out.push({page:n,section:section(n),text:book.pages[n-1].slice(0,6000)});return{pages:out}}}];
-function cite(h){return h.replace(/\((pp?\.[^)]*)\)/g,(m,inner)=>'('+inner.replace(/\d+/g,n=>+n>=1&&+n<=book.pages.length?`<a class="cite" href="#page-${n}">${n}</a>`:n)+')')}
-function renderAns(el,text,done){
- const t=String(text||'').replace(/\*\*|__/g,'').replace(/^#+\s*/gm,'');
- let h=t.trim()?t.trim().split(/\n\s*\n/).map(p=>'<p>'+cite(esc(p.trim()).replace(/\n/g,'<br>'))+'</p>').join(''):'';
- if(done){const pages=[...new Set([...t.matchAll(/\(pp?\.[^)]*\)/g)].flatMap(m=>m[0].match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=book.pages.length))].sort((a,b)=>a-b);
-  if(pages.length)h+=`<div class="used">Pages used: ${pages.map(n=>`<a href="#page-${n}">${n}</a>`).join('')}</div>`}
+const LOCAL=`You are a careful study assistant for the Kamasutra (Vatsyayana, about the 3rd century CE), a classical Indian work on the art of living. Answer ONLY from the passages given, which come from the reader's own copy of the book.
+Rules:
+1. After each claim, cite the page it comes from as (p. N). Use only page numbers shown in the passages.
+2. If the passages do not answer the question, say plainly that the passages found don't cover it, and suggest searching with other words. Never fill the gap from general knowledge.
+3. Write plain English for an adult: 2 to 5 short paragraphs, no headings, lists or bold. Quote only short phrases.
+4. Give context on dharma (duty), artha (wealth) and kama (pleasure) where it helps, and briefly note when advice is dated, unequal, or ignores consent.
+5. If the reader asks about their own health or relationship problem, answer from the book and suggest a doctor or counsellor.
+6. Each passage names its section; say when a point comes from the translators' introduction or notes rather than from Vatsyayana.`;
+const SYN={desire:'kama',desires:'kama',pleasure:'kama',love:'kama passion',duty:'dharma',duties:'dharma',virtue:'dharma',religion:'dharma',wealth:'artha',money:'artha',power:'artha',control:'restraint master senses',discipline:'restraint senses',marriage:'wife husband wedding',courtship:'courting girl virgin',consent:'force willing unwilling',trust:'confidence',art:'arts sixty-four',arts:'sixty-four'};
+const expand=q=>words(q).map(w=>SYN[w]||'').join(' ').trim();
+const ON_CLAUDE=!!(window.claude&&window.claude.use);
+let mode=ON_CLAUDE?'claude':'local',engine=null,engineModel='',webllm=null,localInit=false,lhist=[];
+function cite(h,ok){return h.replace(/\((pp?\.[^)]*)\)/g,(m,inner)=>'('+inner.replace(/\d+/g,n=>+n>=1&&+n<=book.pages.length&&(!ok||ok.has(+n))?`<a class="cite" href="#page-${n}">${n}</a>`:n)+')')}
+const clean=t=>String(t||'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/\*\*|__/g,'').replace(/^#+\s*/gm,'').trim();
+function renderAns(el,text,done,ok,sources){
+ const t=clean(text);
+ let h=t?t.split(/\n\s*\n/).map(p=>'<p>'+cite(esc(p.trim()).replace(/\n/g,'<br>'),ok)+'</p>').join(''):'';
+ if(done){const pages=sources||[...new Set([...t.matchAll(/\(pp?\.[^)]*\)/g)].flatMap(m=>m[0].match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=book.pages.length))].sort((a,b)=>a-b);
+  if(pages.length)h+=`<div class="used">${sources?'Passages read':'Pages used'}: ${pages.map(n=>`<a href="#page-${n}">${n}</a>`).join('')}</div>`}
  el.innerHTML=h}
 function setAsk(){
- const ok=!!sample&&!busy;$('#askBtn').disabled=!ok;
- if(sample===null){const n=$('#askNote'),a=document.createElement('a');a.href='https://claude.ai/artifact/AvnnPEU9mqttCEEJDEQqzs';a.textContent='the claude.ai version of this page';
-  n.textContent="Ask isn't available here. It uses Claude, so open ";n.append(a," while signed in to a Claude account, and allow it to use Claude when asked. Search and Read work here without signing in.")}}
-async function ask(q){
- if(!sample||busy||!q)return;busy=true;setAsk();$('#starters').hidden=true;
+ $('#askBtn').disabled=busy||!(mode==='local'?engine:sample);
+ if(mode==='claude'&&sample===null){const n=$('#askNote'),a=document.createElement('a');a.href='https://thanmayroobanathans.github.io/claude-reader-plugins/';a.textContent='the open-source version of this site';
+  n.textContent="Ask needs you to be signed in to claude.ai and to allow this page to use Claude. Search and Read work without it. You can also use ";n.append(a,", which runs an open-source AI on your own device.")}}
+function turn(q){
+ $('#starters').hidden=true;
  const qEl=document.createElement('div');qEl.className='q';qEl.textContent=q;
  const aEl=document.createElement('div');aEl.className='a';aEl.dataset.q=q;
  const st=document.createElement('p');st.className='status';st.textContent='Searching the book…';const body=document.createElement('div');aEl.append(st,body);
- $('#thread').append(qEl,aEl);statusEl=st;
+ $('#thread').append(qEl,aEl);return{st,body}}
+async function ask(q){
+ if(!sample||busy||!q)return;busy=true;setAsk();
+ const{st,body}=turn(q);statusEl=st;
  const found=search(q).hits.slice(0,5).map(fmt).join('\n\n');
  chat.push({role:'user',content:(chat.length?'':INSTR+'\n\n')+`Passages found for this question:\n${found||'(none found)'}\n\nQuestion: ${q}`});
  try{
@@ -413,8 +439,53 @@ async function ask(q){
   st.textContent=e&&e.code==='not_granted'?'Claude was not allowed for this page. Sign in to claude.ai and allow the page to use Claude when asked, then try again.':e&&e.code==='rate_limited'?'Too many questions just now. Wait a minute and try again.':'Something went wrong: '+(e&&e.message?e.message:'please try again.');
   if(e&&e.text)renderAns(body,e.text)}
  statusEl=null;busy=false;setAsk()}
-function newChat(){chat=[];$('#thread').innerHTML='';$('#starters').hidden=false;$('#newChat').hidden=true}
-$('#askForm').onsubmit=e=>{e.preventDefault();const q=$('#aq').value.trim();if(!q||!sample||busy)return;$('#aq').value='';ask(q)};
+async function askLocal(q){
+ if(!engine||busy||!q)return;busy=true;setAsk();
+ const{st,body}=turn(q);
+ const prev=lhist.length?lhist[lhist.length-1].q:'',seen=new Set(),ps=[];
+ for(const qq of [q,expand(q),prev?prev+' '+q:''])if(qq)for(const c of search(qq).hits.slice(0,4))if(ps.length<5&&!seen.has(c)){seen.add(c);ps.push(c)}
+ if(!ps.length){st.remove();body.innerHTML='<p>The passages I could find in your book don\'t cover this. Try Search with other words, or ask in a different way.</p>';busy=false;setAsk();return}
+ const ok=new Set(ps.map(c=>c.page));
+ const msgs=[{role:'system',content:LOCAL}];
+ for(const h of lhist.slice(-2))msgs.push({role:'user',content:h.q},{role:'assistant',content:h.a});
+ msgs.push({role:'user',content:`Passages from the reader's copy of the book:\n\n${ps.map(c=>fmt({page:c.page,text:c.text.slice(0,900)})).join('\n\n')}\n\nQuestion: ${q}`});
+ st.textContent='Thinking…';
+ try{
+  const stream=await engine.chat.completions.create({messages:msgs,stream:true,temperature:.3,max_tokens:700,extra_body:{enable_thinking:false}});
+  let text='';for await(const ch of stream){text+=(ch.choices&&ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';renderAns(body,text,false,ok)}
+  renderAns(body,text,true,ok,[...ok].sort((a,b)=>a-b));st.remove();
+  body.insertAdjacentHTML('beforeend','<p class="muted">Answered by an open-source model on this device. It can make mistakes, so check the pages it cites.</p>');
+  lhist.push({q,a:clean(text)});$('#newChat').hidden=false}
+ catch(e){st.classList.add('err');st.textContent='The AI stopped: '+(e&&e.message?e.message:'please try again.')}
+ busy=false;setAsk()}
+const lib=async()=>webllm||(webllm=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.88/lib/index.js'));
+const modelLabel=()=>$('#aiModel').selectedOptions[0].textContent.split(':')[0];
+async function checkCache(){
+ try{const w=await lib(),m=$('#aiModel').value,c=await w.hasModelInCache(m);
+  $('#aiStart').hidden=engine&&engineModel===m;$('#aiStart').textContent=c?'Start the AI (already downloaded)':'Download and start the AI';$('#aiRemove').hidden=!c;$('#aiStart').disabled=false}
+ catch(e){$('#aiInfo').textContent="Couldn't load the open-source AI library. Check your connection and reload the page.";$('#aiStart').disabled=true}}
+function initLocal(){
+ if(localInit)return;localInit=true;$('#aiPanel').hidden=false;
+ try{const m=localStorage.getItem('kr-model');if(m&&[...$('#aiModel').options].some(o=>o.value===m))$('#aiModel').value=m}catch(e){}
+ if(!navigator.gpu){$('#aiInfo').textContent="This browser can't run the AI: it needs WebGPU. Use a recent Chrome or Edge on a computer, or Chrome on a recent Android phone. Search and Read work here.";for(const id of ['#aiLbl','#aiModel','#aiStart'])$(id).hidden=true;return}
+ $('#aiInfo').textContent='The model downloads once and stays in this browser. Larger models answer better but need more memory.';
+ $('#aiStart').disabled=true;checkCache()}
+$('#aiModel').onchange=checkCache;
+$('#aiStart').onclick=async()=>{
+ const m=$('#aiModel').value,b=$('#aiStart');b.disabled=true;$('#aiProg').hidden=false;$('#aiBar').style.width='0';$('#aiText').textContent='Starting…';
+ try{
+  const w=await lib();if(engine){try{await engine.unload()}catch(e){}engine=null;setAsk()}
+  engine=await w.CreateMLCEngine(m,{initProgressCallback:r=>{$('#aiBar').style.width=Math.round((r.progress||0)*100)+'%';$('#aiText').textContent=r.text||''}});
+  engineModel=m;try{localStorage.setItem('kr-model',m)}catch(e){}
+  $('#aiProg').hidden=true;$('#aiInfo').textContent=`${modelLabel()} is ready on this device. Ask your question below.`;b.hidden=true;$('#aiRemove').hidden=false}
+ catch(e){engine=null;$('#aiText').textContent="Couldn't start this model on your device"+(e&&e.message?` (${e.message})`:'')+'. Try the smaller model, close other tabs, or use Search.';b.disabled=false}
+ setAsk()};
+$('#aiRemove').onclick=async()=>{
+ const m=$('#aiModel').value;
+ try{if(engine&&engineModel===m){await engine.unload();engine=null;engineModel=''}const w=await lib();await w.deleteModelAllInfoInCache(m);$('#aiInfo').textContent=`Removed ${modelLabel()} from this browser.`}catch(e){$('#aiInfo').textContent="Couldn't remove the model: "+(e&&e.message?e.message:'')}
+ setAsk();checkCache()};
+function newChat(){chat=[];lhist=[];$('#thread').innerHTML='';$('#starters').hidden=false;$('#newChat').hidden=true}
+$('#askForm').onsubmit=e=>{e.preventDefault();const q=$('#aq').value.trim();if(q&&mode==='local'&&!engine&&!$('#aiStart').hidden){$('#aiStart').focus();$('#aiPanel').scrollIntoView({block:'nearest'});return}if(!q||busy||!(mode==='local'?engine:sample))return;$('#aq').value='';mode==='local'?askLocal(q):ask(q)};
 $('#aq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#askForm').requestSubmit()}};
 $('#starters').onclick=e=>{const b=e.target.closest('button');if(b){$('#aq').value=b.textContent;$('#askForm').requestSubmit()}};
 $('#thread').onclick=e=>{const a=e.target.closest('a');if(a){const t=a.closest('.a');hi=new Set(t?toks(t.dataset.q||''):[])}};
@@ -437,8 +508,8 @@ $('#forget').onclick=async()=>{
 // ---------- start ----------
 if(matchMedia('(min-width:901px)').matches)$('#tocBox').open=true;
 (async()=>{try{const b=await store('get');if(b&&b.pages&&b.pages.length)setBook(b)}catch(e){}})();
-const use=window.claude&&window.claude.use?window.claude.use('sample'):Promise.resolve(null);
-use.then(s=>{sample=s||null;setAsk()},()=>{sample=null;setAsk()});
+if(mode==='claude')window.claude.use('sample').then(s=>{sample=s||null;setAsk()},()=>{sample=null;setAsk()});
+else{sample=null;$('#askNote').textContent="Ask runs an open-source AI model (Qwen3, via WebLLM) inside your browser. Your book and your questions never leave this device. It answers only from passages of your book and cites pages; small models can make mistakes, so check the pages it cites.";setAsk()}
 }
 </script>
 </body>
