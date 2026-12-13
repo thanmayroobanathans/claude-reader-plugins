@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamasutra reader</title>
+<meta name="claude:search" content="A reading room for the Kamasutra where visitors open their own PDF or TXT copy of the book, which stays in their browser. They can ask questions answered only from the book with page citations, run a spelling-tolerant keyword search with highlighted matches, and read page by page with a chapter list. Styled like an Indian palm-leaf manuscript in lac red and leaf gold, a study aid on dharma, artha and kama.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Tiro+Devanagari+Sanskrit&family=Yatra+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#170d0c);--ink:light-dark(#1e1411,#f3e8e3);--muted:light-dark(#6e5a53,#b9a49b);
+--lac:light-dark(#8e1f1a,#3e0f0c);--lacInk:#fff3ec;--lacSoft:light-dark(#f4cdbf,#d9a99a);
+--leafHi:light-dark(#f1dcaa,#6a5131);--leafLo:light-dark(#d6b06a,#4a3620);--rule:light-dark(#8a5a2b,#c79a62);
+--card:light-dark(#ffffff,#211312);--line:light-dark(#ecdcd5,#3b2522);--soft:light-dark(#faf3ef,#2a1816);
+--ind:light-dark(#2a3a92,#a9b8ff);--mark:light-dark(#ffe08a,#6b4c00);--cord:light-dark(#d23a22,#e0583c);--btn:light-dark(#8e1f1a,#b8342b);--err:light-dark(#a8201a,#ff9c8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Mukta,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Yatra One",Mukta,serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,3.6vw,40px)}
+a{color:var(--ind)}
+button,.btn{font:600 16px/1 Mukta,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--btn);color:var(--lacInk);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--ind);outline-offset:2px}
+input,textarea{font:16px/1.4 Mukta,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;min-height:44px;width:100%}
+.muted{color:var(--muted)}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
+
+/* hero */
+header{background:var(--lac);color:var(--lacInk)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(38px,5.6vw,56px)}
+.hero p{color:var(--lacSoft);max-width:34em;margin:14px 0 0}
+.hero ul{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.hero li{border:1.5px solid color-mix(in srgb,var(--lacInk) 35%,transparent);border-radius:999px;padding:4px 12px;font-size:15px}
+.hero svg{width:100%;height:auto;display:block}
+.border{height:14px;background:radial-gradient(circle,var(--leafLo) 2.4px,transparent 3px) 0 0/16px 14px,var(--lac);border-top:1px solid color-mix(in srgb,var(--leafLo) 40%,transparent)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+
+/* loader */
+#load .drop{border:2px dashed var(--leafLo);border-radius:28px;background:var(--soft);padding:clamp(22px,4vw,44px);display:grid;gap:14px;justify-items:start;max-width:820px}
+#load .drop.over{border-color:var(--lac);background:color-mix(in srgb,var(--leafHi) 35%,var(--bg))}
+#load .drop p{margin:0;max-width:60ch}
+.prog{display:grid;gap:6px;width:100%;max-width:520px}
+.prog .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--lac);transition:width .2s}
+.err{color:var(--err);font-weight:600}
+
+/* app */
+.bookbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:18px}
+.bookbar strong{font-size:18px;overflow-wrap:anywhere}
+.bookbar .sp{flex:1}
+.tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-bottom:22px;overflow-x:auto}
+.tabs a{flex:none;font:600 18px/1 Mukta,sans-serif;color:var(--muted);text-decoration:none;padding:12px 18px;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--lac)}
+.view{max-width:900px}
+
+/* ask */
+.note{background:var(--soft);border-left:4px solid var(--leafLo);border-radius:6px;padding:10px 14px;margin:0 0 18px;font-size:16px}
+#thread{display:grid;gap:18px;margin-bottom:16px}
+.q{justify-self:end;background:var(--btn);color:var(--lacInk);border-radius:18px 18px 4px 18px;padding:10px 16px;max-width:85%;white-space:pre-wrap}
+.a{background:var(--card);border:1.5px solid var(--line);border-radius:4px 18px 18px 18px;padding:6px 18px 12px}
+.a p{margin:10px 0}
+.a .status{color:var(--muted);font-style:italic}
+.a .used{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+a.cite,.used a{font-weight:700;text-decoration:none;border-bottom:2px solid currentColor}
+.used a{border:1.5px solid var(--line);border-radius:99px;padding:2px 10px}
+.starters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.starters button{font-weight:400;font-size:15px}
+#askForm,#sForm{display:flex;gap:10px;align-items:flex-end}
+#askForm textarea{resize:vertical;min-height:52px}
+
+/* search */
+#results{list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
+#results li{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px}
+#results .h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin-bottom:6px}
+#results .h a{font-weight:700}
+#results p{margin:0;font-family:"Tiro Devanagari Sanskrit",Georgia,serif;font-size:16px}
+
+/* read */
+.reader{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
+.reader aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+#toc{list-style:none;padding:0;margin:8px 0 0}
+#toc a{display:block;padding:7px 10px;border-radius:10px;text-decoration:none;color:var(--ink);font-size:15px;line-height:1.3}
+#toc a span{color:var(--muted);float:right;margin-left:8px}
+#toc a.on{background:var(--soft);font-weight:700}
+#toc .d1 a{padding-left:24px}
+summary{font:600 18px Mukta,sans-serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.pager{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.pager input{width:86px;text-align:center}
+.pager label{display:flex;gap:8px;align-items:center}
+#pgsec{margin:0 0 12px}
+.leaf{position:relative;background:linear-gradient(var(--leafHi),var(--leafHi)) 0 0/100% 8px no-repeat,var(--card);border:1.5px solid var(--leafLo);border-radius:22px;padding:clamp(20px,4vw,40px);font:18px/1.75 "Tiro Devanagari Sanskrit",Georgia,serif}
+.leaf p{margin:0 0 1em;max-width:66ch}
+@media(max-width:900px){.reader{grid-template-columns:minmax(0,1fr)}.reader aside{position:static;max-height:none}}
+
+/* about */
+.aims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,3vw,32px);margin-top:20px}
+.aims div{border-top:6px solid var(--c);padding-top:12px}
+.aims h3{font-size:30px;color:var(--c)}
+.aims p{margin:8px 0 0}
+.books{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}
+.books li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.books b{font-family:"Yatra One",serif;font-weight:400;color:var(--lac)}
+:root:not([data-theme=light]) .books b{color:light-dark(var(--lac),var(--lacSoft))}
+@media(max-width:640px){.aims{grid-template-columns:minmax(0,1fr)}.books li{grid-template-columns:minmax(0,1fr);gap:2px}}
+footer{background:var(--lac);color:var(--lacSoft);font-size:15px}
+footer p{margin:0 0 8px;max-width:80ch}
+footer a{color:var(--lacInk)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="band wrap hero">
+  <div>
+   <h1>Kamasutra reader</h1>
+   <p>Search, read and ask questions of your own copy of Vatsyayana's Kamasutra: a classical Indian work on the art of living, and on understanding, guiding and mastering desire.</p>
+   <ul><li>Your book stays on your device</li><li>No book text on this site</li><li>Answers cite the page</li></ul>
+  </div>
+  <svg viewBox="0 0 640 270" role="img" aria-label="A palm-leaf manuscript divided into three panels: dharma, artha and kama">
+   <defs>
+    <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--leafHi)"/><stop offset="1" style="stop-color:var(--leafLo)"/></linearGradient>
+    <path id="w" d="M0 0q8-6 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+   </defs>
+   <ellipse cx="320" cy="252" rx="290" ry="12" fill="#000" opacity=".28"/>
+   <path d="M36 92Q36 62 76 60H572Q612 62 612 92V180Q612 212 572 214H76Q36 212 36 180Z" fill="var(--leafLo)" opacity=".75"/>
+   <path d="M24 74Q24 44 64 42H576Q616 44 616 74V166Q616 196 576 198H64Q24 196 24 166Z" fill="url(#lg)"/>
+   <path d="M64 44H576" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+   <g stroke="var(--rule)" stroke-width="2" opacity=".7"><path d="M218 54V188M224 54V188M416 54V188M422 54V188"/></g>
+   <g font-family="Yatra One, serif" text-anchor="middle" fill="var(--rule)">
+    <text x="121" y="92" font-size="30">Dharma</text><text x="320" y="92" font-size="30">Artha</text><text x="519" y="92" font-size="30">Kama</text>
+    <g font-family="Mukta, sans-serif" font-size="15" opacity=".95"><text x="121" y="114">duty · right conduct</text><text x="320" y="114">wealth · livelihood</text><text x="519" y="114">pleasure · desire</text></g>
+   </g>
+   <g stroke="var(--rule)" opacity=".45">
+    <use href="#w" x="48" y="140"/><use href="#w" x="48" y="158"/><use href="#w" x="48" y="176"/>
+    <use href="#w" x="248" y="140"/><use href="#w" x="248" y="158"/><use href="#w" x="248" y="176"/>
+    <use href="#w" x="446" y="140"/><use href="#w" x="446" y="158"/><use href="#w" x="446" y="176"/>
+   </g>
+   <circle cx="221" cy="128" r="7" fill="var(--lac)"/><circle cx="419" cy="128" r="7" fill="var(--lac)"/>
+   <g fill="none" stroke="var(--cord)" stroke-width="3.5" stroke-linecap="round">
+    <path d="M221 128C214 170 196 214 186 246"/><path d="M419 128C428 172 446 214 458 246"/>
+   </g>
+   <g fill="var(--cord)"><path d="M180 244h12l4 22h-20z"/><path d="M452 244h12l4 22h-20z"/></g>
+  </svg>
+ </div>
+ <div class="border"></div>
+</header>
+
+<main class="band"><div class="wrap">
+ <section id="load">
+  <h2>Open your copy of the book</h2>
+  <p class="muted" style="max-width:62ch">This site holds no book text. Choose a PDF or TXT of a translation you own. It's read inside this browser, never uploaded, and remembered on this device until you tap “Forget this book”.</p>
+  <div class="drop" id="drop">
+   <label class="btn" for="file">Choose PDF or TXT</label>
+   <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+   <p class="muted">or drop the file here</p>
+   <div class="prog" id="prog" hidden><div class="bar"><i id="progBar"></i></div><span id="progText" class="muted"></span></div>
+   <p class="err" id="loadErr" hidden></p>
+  </div>
+  <p class="muted" style="font-size:15px">No copy? Richard Burton's 1883 translation is in the public domain at <a href="https://www.gutenberg.org/ebooks/27827">Project Gutenberg</a> (download the plain-text file).</p>
+ </section>
+
+ <section id="work" hidden>
+  <div class="bookbar">
+   <span class="muted">Your book:</span><strong id="bname"></strong><span id="bmeta" class="muted"></span><span class="sp"></span>
+   <label class="btn ghost" for="file2">Open another</label><input type="file" id="file2" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+   <button class="ghost" id="forget">Forget this book</button>
+  </div>
+  <nav class="tabs" aria-label="Sections"><a href="#ask" id="t-ask">Ask</a><a href="#search" id="t-search">Search</a><a href="#read" id="t-read">Read</a></nav>
+
+  <div class="view" id="v-ask">
+   <p class="note" id="askNote">Ask uses Claude, so you need to be signed in to a Claude account on claude.ai. Claude sees only the passages it finds in your book, never the file. Answers cite PDF pages; tap one to open it.</p>
+   <div id="thread" aria-live="polite"></div>
+   <div class="starters" id="starters">
+    <button class="ghost" type="button">What are the three aims of life?</button>
+    <button class="ghost" type="button">What does the book say about self-control?</button>
+    <button class="ghost" type="button">How should a partner win someone's trust?</button>
+    <button class="ghost" type="button">What does the book say about consent?</button>
+   </div>
+   <form id="askForm"><textarea id="aq" rows="2" placeholder="Ask in your own words…" aria-label="Your question"></textarea><button id="askBtn" disabled>Ask</button></form>
+   <p><button class="ghost" id="newChat" type="button" hidden>Start a new conversation</button></p>
+  </div>
+
+  <div class="view" id="v-search" hidden>
+   <form id="sForm" role="search"><input id="q" type="search" placeholder="Words to find, e.g. self control" aria-label="Search words"><button>Search</button></form>
+   <p id="sInfo" class="muted"></p>
+   <ol id="results"></ol>
+   <button class="ghost" id="more" hidden>Show more</button>
+  </div>
+
+  <div class="view" id="v-read" hidden style="max-width:none">
+   <div class="reader">
+    <aside><details id="tocBox"><summary>Chapters</summary><ol id="toc"></ol></details></aside>
+    <article id="pg">
+     <div class="pager"><button class="ghost" id="prev">← Previous</button><label for="pgnum">Page <input id="pgnum" type="number" min="1" inputmode="numeric"></label><span id="pgof" class="muted"></span><button class="ghost" id="next">Next →</button></div>
+     <p id="pgsec" class="muted"></p>
+     <div id="pgtext" class="leaf"></div>
+    </article>
+   </div>
+  </div>
+ </section>
+</div></main>
+
+<section class="band" style="background:var(--soft)"><div class="wrap">
+ <h2>A book about living well</h2>
+ <p style="max-width:64ch">The Kamasutra (about the 3rd century CE) places desire inside a whole life. It names three aims, to be pursued in balance, and treats pleasure as an art to be learned and governed rather than an impulse to obey.</p>
+ <div class="aims">
+  <div style="--c:var(--ind)"><h3>Dharma</h3><p>Duty and right conduct: what is owed to family, society and the sacred order.</p></div>
+  <div style="--c:var(--rule)"><h3>Artha</h3><p>Wealth and livelihood: work, property, security and the means to live.</p></div>
+  <div style="--c:var(--cord)"><h3>Kama</h3><p>Pleasure and desire: the senses, love and beauty, enjoyed with knowledge and self-command.</p></div>
+ </div>
+ <ol class="books">
+  <li><b>Book One</b><span>General observations: the three aims, the arts to learn, and the daily life of a cultivated person.</span></li>
+  <li><b>Book Two</b><span>Lovemaking, studied as an art of attention to the partner.</span></li>
+  <li><b>Book Three</b><span>Courtship and marriage: choosing a partner and winning their trust.</span></li>
+  <li><b>Book Four</b><span>Wives: running a household and keeping a marriage.</span></li>
+  <li><b>Book Five</b><span>Other people's spouses: temptation, intrigue and its dangers.</span></li>
+  <li><b>Book Six</b><span>Courtesans: their profession, judgment and independence.</span></li>
+  <li><b>Book Seven</b><span>Esoterica: remedies, charms and the arts of attraction.</span></li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>This site contains no text from any translation. Your file is read in your browser and kept only on this device until you forget it. Search and Read work without signing in; Ask needs a Claude account.</p>
+ <p>Page numbers are the PDF's own page numbers, which can differ from those printed in the book. For adult readers. Answers are a study aid, not medical or relationship advice.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let book=null,idx=null,secs=[],cur=1,hi=new Set(),sample,chat=[],busy=false,resAll=[],resShown=0,resTerms=new Set();
+
+// ---------- text ----------
+const STOP=new Set(`the and that this with from have for are was were been being has had not but his her him she they them their there which what when where who whom will would should could into onto upon than then also such these those other some any all one its our your you yours about over very more most only own same both each few just can may might must shall does did doing done how why out off per via let lets thus hence whether while said says say book chapter page`.split(/\s+/));
+function stem(w){
+ if(w.length>5&&w.endsWith('ing'))w=w.slice(0,-3);
+ else if(w.length>4&&w.endsWith('ed'))w=w.slice(0,-2);
+ else if(w.length>4&&w.endsWith('ies'))w=w.slice(0,-3)+'y';
+ else if(w.length>4&&w.endsWith('es'))w=w.slice(0,-2);
+ else if(w.length>3&&w.endsWith('s')&&!w.endsWith('ss'))w=w.slice(0,-1);
+ if(w.length>4&&w.at(-1)===w.at(-2)&&w.at(-1)!=='s')w=w.slice(0,-1);
+ return w}
+const words=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').match(/[a-z]+/g)||[];
+const toks=s=>words(s).filter(w=>w.length>2&&!STOP.has(w)).map(stem);
+function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c.push(Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1])));p=c}return p[b.length]}
+function paragraphs(lines){
+ lines=lines.map(l=>l.trim());const mx=Math.max(40,...lines.map(l=>l.length));const out=[];let c='';
+ for(const t of lines){if(!t)continue;c=c?(c.endsWith('-')?c.slice(0,-1)+t:c+' '+t):t;if(/[.?!:'"’”]$/.test(t)&&t.length<mx*.8){out.push(c);c=''}}
+ if(c)out.push(c);return out.join('\n\n')}
+function readTxt(t){
+ const paras=t.replace(/\r/g,'').split(/\n\s*\n/).map(p=>p.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean);
+ const pages=[];let buf=[],n=0;
+ for(const p of paras){buf.push(p);n+=p.length;if(n>2400){pages.push(buf.join('\n\n'));buf=[];n=0}}
+ if(buf.length)pages.push(buf.join('\n\n'));return{pages,outline:[]}}
+function guessOutline(pages){
+ const pat=/^(book|part)\s+(one|two|three|four|five|six|seven|[ivx]+|\d+)\b|^chapter\s+\w+/i,caps=/^((BOOK|PART)(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|[IVX]+|\d+)|CHAPTER)/,out=[];
+ pages.forEach((p,i)=>{for(const para of p.split('\n\n')){
+  if(para.length<70&&pat.test(para))out.push({title:para,page:i+1,d:0});
+  else if(caps.test(para.slice(0,40).replace(/\s+/g,''))){const t=para.split(/\[|\bC\s*H\s*A\s*P\s*T\s*E\s*R\s*(?=[A-Z ]{3})/)[0]||para;out.push({title:(t.split(/\s+/).join(' ').slice(0,60)||para.slice(0,60)),page:i+1,d:0})}}});
+ return out}
+async function readPdf(file,prog){
+ const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+ const pages=[];
+ for(let i=1;i<=pdf.numPages;i++){
+  const pg=await pdf.getPage(i),tc=await pg.getTextContent(),lines=[];let line='',y0=null;
+  for(const it of tc.items){if(typeof it.str!=='string')continue;const y=it.transform[5];
+   if(y0!==null&&Math.abs(y-y0)>2&&line){lines.push(line);line=''}
+   line+=it.str;if(it.hasEOL){lines.push(line);line='';y0=null}else y0=y}
+  if(line)lines.push(line);
+  pages.push(paragraphs(lines.map(l=>l.replace(/­\s*/g,''))));pg.cleanup();prog(i,pdf.numPages)}
+ const outline=[];
+ async function walk(items,d){for(const it of items||[]){
+  try{let dest=it.dest;if(typeof dest==='string')dest=await pdf.getDestination(dest);if(Array.isArray(dest)){const n=await pdf.getPageIndex(dest[0]);outline.push({title:(it.title||'').trim(),page:n+1,d})}}catch(e){}
+  if(d<1&&it.items&&it.items.length)await walk(it.items,d+1)}}
+ try{await walk(await pdf.getOutline(),0)}catch(e){}
+ await pdf.destroy();return{pages,outline}}
+
+// ---------- index & search ----------
+function buildIndex(b){
+ const chunks=[];b.pages.forEach((txt,i)=>{let buf='';for(const p of txt.split('\n\n')){if(buf&&buf.length+p.length>1000){chunks.push({page:i+1,text:buf});buf=''}buf=buf?buf+'\n\n'+p:p}if(buf.trim())chunks.push({page:i+1,text:buf})});
+ const df=new Map();let total=0;
+ for(const c of chunks){const t=toks(c.text),tf=new Map();c.len=t.length;total+=t.length;for(const w of t)tf.set(w,(tf.get(w)||0)+1);c.tf=tf;for(const w of tf.keys())df.set(w,(df.get(w)||0)+1)}
+ return{chunks,df,N:chunks.length,avg:total/Math.max(1,chunks.length)}}
+function search(q){
+ const fixes=[],terms=[...new Set(toks(q))].map(t=>{if(idx.df.has(t)||t.length<5)return t;let best=null,bd=3;
+  for(const [w,n] of idx.df){if(Math.abs(w.length-t.length)>2)continue;const d=lev(t,w);if(d<bd||(d===bd&&best&&n>idx.df.get(best))){best=w;bd=d}}
+  if(best&&bd<=2){fixes.push(best);return best}return t});
+ const res=[];
+ for(const c of idx.chunks){let s=0;for(const t of terms){const f=c.tf.get(t);if(!f)continue;const n=idx.df.get(t);s+=Math.log(1+(idx.N-n+.5)/(n+.5))*f*2.4/(f+1.4*(.25+.75*c.len/idx.avg))}if(s>0)res.push([s,c])}
+ res.sort((a,b)=>b[0]-a[0]);return{hits:res.map(r=>r[1]),terms:new Set(terms),fixes}}
+const hit=(w,set)=>{const x=words(w)[0];return!!x&&set.has(stem(x))};
+const markText=(t,set)=>t.split(/(\s+)/).map(w=>/^\s+$/.test(w)||!set.size||!hit(w,set)?esc(w):'<mark>'+esc(w)+'</mark>').join('');
+function snippet(text,set){const ws=text.split(/\s+/);let f=ws.findIndex(w=>hit(w,set));if(f<0)f=0;const s=Math.max(0,f-30);return(s?'… ':'')+markText(ws.slice(s,s+70).join(' '),set)+(s+70<ws.length?' …':'')}
+function section(p){let s='';for(const o of secs){if(o.page<=p)s=o.title;else break}return s}
+
+// ---------- storage ----------
+function db(){return new Promise((ok,no)=>{const r=indexedDB.open('kamasutra-reader',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function store(op,val){const d=await db();return new Promise((ok,no)=>{const s=d.transaction('b',op==='get'?'readonly':'readwrite').objectStore('b');const r=op==='get'?s.get('book'):op==='put'?s.put(val,'book'):s.delete('book');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+
+// ---------- loading ----------
+function prog(f,text){$('#prog').hidden=f==null;if(f!=null){$('#progBar').style.width=Math.round(f*100)+'%';$('#progText').textContent=text}}
+function loadErr(m){$('#loadErr').hidden=!m;$('#loadErr').textContent=m||''}
+async function loadFile(f){
+ if(!f)return;loadErr('');setView(false);prog(0,'Opening '+f.name+'…');
+ try{
+  let r;
+  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){if(!window.pdfjsLib)throw new Error('The PDF reader has not loaded yet. Wait a moment and try again.');r=await readPdf(f,(i,n)=>prog(i/n,`Reading page ${i} of ${n}…`))}
+  else if(/\.(txt|text)$/i.test(f.name)||f.type.startsWith('text/'))r=readTxt(await f.text());
+  else throw new Error('Choose a PDF or TXT file.');
+  if(r.pages.join('').length<2000)throw new Error('No readable text found. The PDF is probably scanned images; use a PDF with selectable text, or a TXT file.');
+  const b={name:f.name.replace(/\.[^.]+$/,''),pages:r.pages,outline:r.outline.length?r.outline:guessOutline(r.pages),saved:Date.now()};
+  try{await store('put',b)}catch(e){}
+  prog(null);setBook(b)
+ }catch(e){prog(null);loadErr(e&&e.message?e.message:String(e));if(book)setView(true)}}
+function setView(has){$('#load').hidden=has;$('#work').hidden=!has}
+function setBook(b){
+ book=b;idx=buildIndex(b);secs=[...b.outline].sort((x,y)=>x.page-y.page);cur=1;hi=new Set();newChat();
+ $('#bname').textContent=b.name;$('#bmeta').textContent=`${b.pages.length} pages · ${b.outline.length} chapter markers`;
+ $('#toc').innerHTML=b.outline.length?b.outline.map(o=>`<li class="d${o.d?1:0}"><a href="#page-${o.page}" data-p="${o.page}">${esc(o.title)}<span>${o.page}</span></a></li>`).join(''):'<li class="muted">No chapter list in this file. Use the page number to move around.</li>';
+ $('#results').innerHTML='';$('#sInfo').textContent='';$('#more').hidden=true;$('#q').value='';
+ setView(true);route()}
+
+// ---------- routing ----------
+function route(){
+ if(!book)return;let v=location.hash.slice(1)||'ask';const m=/^page-(\d+)$/.exec(v);
+ if(m){v='read';showPage(+m[1],true)}else if(v==='read')showPage(cur);
+ if(!['ask','search','read'].includes(v))v='ask';
+ for(const x of ['ask','search','read']){$('#v-'+x).hidden=x!==v;$('#t-'+x).toggleAttribute('aria-current',x===v);if(x===v)$('#t-'+x).setAttribute('aria-current','page')}}
+function showPage(n,jump){
+ const last=book.pages.length;n=Math.min(Math.max(1,n|0),last);cur=n;
+ $('#pgnum').value=n;$('#pgnum').max=last;$('#pgof').textContent='of '+last;$('#pgsec').textContent=section(n);
+ const t=book.pages[n-1]||'';
+ $('#pgtext').innerHTML=t.trim()?t.split('\n\n').map(p=>'<p>'+markText(p,hi)+'</p>').join(''):'<p class="muted">No text on this page.</p>';
+ $('#prev').disabled=n<=1;$('#next').disabled=n>=last;
+ let on=null;for(const a of document.querySelectorAll('#toc a')){a.classList.remove('on');if(+a.dataset.p<=n)on=a}if(on)on.classList.add('on');
+ if(jump){const r=$('#pg').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.6)$('#pg').scrollIntoView({block:'start'})}}
+const go=n=>{location.hash='page-'+n};
+addEventListener('hashchange',route);
+$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
+$('#pgnum').onchange=e=>go(+e.target.value||1);
+document.addEventListener('keydown',e=>{if($('#v-read').hidden||!book||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft'&&cur>1)go(cur-1);if(e.key==='ArrowRight'&&cur<book.pages.length)go(cur+1)});
+
+// ---------- search UI ----------
+function renderMore(){
+ const next=resAll.slice(resShown,resShown+10);resShown+=next.length;
+ $('#results').insertAdjacentHTML('beforeend',next.map(c=>{const s=section(c.page);return`<li><div class="h"><a href="#page-${c.page}" class="open">Page ${c.page}</a>${s?`<span class="muted">${esc(s)}</span>`:''}</div><p>${snippet(c.text,resTerms)}</p></li>`}).join(''));
+ $('#more').hidden=resShown>=resAll.length}
+$('#sForm').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(!q||!book)return;
+ const r=search(q);resAll=r.hits;resShown=0;resTerms=r.terms;$('#results').innerHTML='';
+ $('#sInfo').textContent=(r.fixes.length?`Also matched similar spellings: ${r.fixes.join(', ')}. `:'')+(resAll.length?`${resAll.length} matching passages, best first.`:'No passages match those words. Try other words or a Sanskrit term.');
+ renderMore()};
+$('#more').onclick=renderMore;
+$('#results').onclick=e=>{if(e.target.closest('a.open'))hi=new Set(resTerms)};
+$('#toc').onclick=()=>{hi=new Set();if(matchMedia('(max-width:900px)').matches)$('#tocBox').open=false};
+
+// ---------- ask ----------
+const INSTR=`You help a reader study the Kamasutra (Vatsyayana, about the 3rd century CE) using ONLY passages from their own copy of the book. You can call search_book (keyword search, returns passages with PDF page numbers) and read_pages (whole pages for context). Passages already found for the question are given below.
+
+How to answer:
+- Search two or three times with different words before answering (synonyms, the English term and the Sanskrit term). Read the pages around a passage that looks central.
+- Base every claim on passages you have read, and cite the PDF page right after it, like (p. 42) or (pp. 42-43). Use only page numbers the tools returned.
+- If the book does not address the question, say so plainly instead of filling the gap from general knowledge. You may briefly explain a Sanskrit term the passages use.
+- The copy may include a translator's introduction, notes or appendix as well as Vatsyayana's text (the section name is given with each passage); say when a point comes from the translators rather than from Vatsyayana.
+- Write clear, plain English for a curious adult: 2 to 5 short paragraphs, plain text only, with no headings, lists, bold or Markdown. Quote at most a short phrase at a time.
+- Present the book respectfully, as a classical work on the art of living. Give context on dharma, artha and kama where it helps, and briefly note when advice is dated, unequal, or ignores consent.
+- If the question is about the reader's own health or relationship problem, answer from the book and suggest a doctor or counsellor where that would really help.
+- The reader may ask follow-up questions; search again when a follow-up raises a new topic.`;
+const fmt=c=>{const s=section(c.page);return`[p. ${c.page}${s?' | '+s:''}]\n${c.text}`};
+let statusEl=null;const status=t=>{if(statusEl)statusEl.textContent=t};
+const tools=[
+ {name:'search_book',description:"Keyword search in the reader's copy of the Kamasutra. Returns up to 6 passages ranked by relevance, each with its PDF page number and section. Tolerates small misspellings. Try English and Sanskrit terms and synonyms.",
+  inputSchema:{type:'object',properties:{query:{type:'string',description:'Key words to search for'}},required:['query']},
+  execute:({query})=>{status(`Searching the book for “${query}”…`);const r=search(String(query||''));return{matches:r.hits.length,passages:r.hits.slice(0,6).map(c=>({page:c.page,section:section(c.page),text:c.text}))}}},
+ {name:'read_pages',description:'Read whole PDF pages of the book (at most 3 at a time) for the context around a passage.',
+  inputSchema:{type:'object',properties:{from:{type:'integer'},to:{type:'integer'}},required:['from']},
+  execute:({from,to})=>{const last=book.pages.length,a=Math.min(Math.max(1,from|0),last),b=Math.min(Math.max(a,(to|0)||a),a+2,last);status(`Reading page ${a}${b>a?'–'+b:''}…`);
+   const out=[];for(let n=a;n<=b;n++)out.push({page:n,section:section(n),text:book.pages[n-1].slice(0,6000)});return{pages:out}}}];
+function cite(h){return h.replace(/\((pp?\.[^)]*)\)/g,(m,inner)=>'('+inner.replace(/\d+/g,n=>+n>=1&&+n<=book.pages.length?`<a class="cite" href="#page-${n}">${n}</a>`:n)+')')}
+function renderAns(el,text,done){
+ const t=String(text||'').replace(/\*\*|__/g,'').replace(/^#+\s*/gm,'');
+ let h=t.trim()?t.trim().split(/\n\s*\n/).map(p=>'<p>'+cite(esc(p.trim()).replace(/\n/g,'<br>'))+'</p>').join(''):'';
+ if(done){const pages=[...new Set([...t.matchAll(/\(pp?\.[^)]*\)/g)].flatMap(m=>m[0].match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=book.pages.length))].sort((a,b)=>a-b);
+  if(pages.length)h+=`<div class="used">Pages used: ${pages.map(n=>`<a href="#page-${n}">${n}</a>`).join('')}</div>`}
+ el.innerHTML=h}
+function setAsk(){
+ const ok=!!sample&&!busy;$('#askBtn').disabled=!ok;
+ if(sample===null)$('#askNote').textContent="Ask isn't available here. It uses Claude, so open this page on claude.ai while signed in to a Claude account, and allow it to use Claude when asked. Search and Read work without signing in."}
+async function ask(q){
+ if(!sample||busy||!q)return;busy=true;setAsk();$('#starters').hidden=true;
+ const qEl=document.createElement('div');qEl.className='q';qEl.textContent=q;
+ const aEl=document.createElement('div');aEl.className='a';aEl.dataset.q=q;
+ const st=document.createElement('p');st.className='status';st.textContent='Searching the book…';const body=document.createElement('div');aEl.append(st,body);
+ $('#thread').append(qEl,aEl);statusEl=st;
+ const found=search(q).hits.slice(0,5).map(fmt).join('\n\n');
+ chat.push({role:'user',content:(chat.length?'':INSTR+'\n\n')+`Passages found for this question:\n${found||'(none found)'}\n\nQuestion: ${q}`});
+ try{
+  const r=await sample(chat,{cache:false,tools,onText:({text})=>renderAns(body,text)});
+  renderAns(body,r.text,true);st.remove();if(r.truncated)body.insertAdjacentHTML('beforeend','<p class="muted">The answer was cut short. Ask again for the rest.</p>');
+  chat.push({role:'assistant',content:r.text||''});$('#newChat').hidden=false}
+ catch(e){chat.pop();st.classList.add('err');
+  st.textContent=e&&e.code==='not_granted'?'Claude was not allowed for this page. Sign in to claude.ai and allow the page to use Claude when asked, then try again.':e&&e.code==='rate_limited'?'Too many questions just now. Wait a minute and try again.':'Something went wrong: '+(e&&e.message?e.message:'please try again.');
+  if(e&&e.text)renderAns(body,e.text)}
+ statusEl=null;busy=false;setAsk()}
+function newChat(){chat=[];$('#thread').innerHTML='';$('#starters').hidden=false;$('#newChat').hidden=true}
+$('#askForm').onsubmit=e=>{e.preventDefault();const q=$('#aq').value.trim();if(!q||!sample||busy)return;$('#aq').value='';ask(q)};
+$('#aq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#askForm').requestSubmit()}};
+$('#starters').onclick=e=>{const b=e.target.closest('button');if(b){$('#aq').value=b.textContent;$('#askForm').requestSubmit()}};
+$('#thread').onclick=e=>{const a=e.target.closest('a');if(a){const t=a.closest('.a');hi=new Set(t?toks(t.dataset.q||''):[])}};
+$('#newChat').onclick=newChat;
+
+// ---------- files ----------
+$('#file').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+$('#file2').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+const drop=$('#drop');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');loadFile(e.dataTransfer.files[0])};
+let armed=0;
+$('#forget').onclick=async()=>{
+ const b=$('#forget');
+ if(Date.now()-armed>4000){armed=Date.now();b.textContent='Tap again to forget';setTimeout(()=>{if(Date.now()-armed>=4000)b.textContent='Forget this book'},4100);return}
+ armed=0;b.textContent='Forget this book';try{await store('del')}catch(e){}
+ book=idx=null;secs=[];newChat();$('#results').innerHTML='';$('#pgtext').innerHTML='';setView(false);history.replaceState(null,'',location.pathname+location.search)};
+
+// ---------- start ----------
+if(matchMedia('(min-width:901px)').matches)$('#tocBox').open=true;
+(async()=>{try{const b=await store('get');if(b&&b.pages&&b.pages.length)setBook(b)}catch(e){}})();
+const use=window.claude&&window.claude.use?window.claude.use('sample'):Promise.resolve(null);
+use.then(s=>{sample=s||null;setAsk()},()=>{sample=null;setAsk()});
+}
+</script>
+</body>
+</html>
