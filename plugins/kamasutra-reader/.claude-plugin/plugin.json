@@ -1,0 +1,7 @@
+{
+  "name": "kamasutra-reader",
+  "version": "1.0.0",
+  "description": "Search, read and ask questions of your own copy of the Kamasutra. Answers come only from the book, with page citations. Ships no book text.",
+  "author": { "name": "Aaroh Tadas" },
+  "keywords": ["books", "reading", "search", "study", "kamasutra"]
+}

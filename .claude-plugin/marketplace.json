@@ -1,0 +1,12 @@
+{
+  "name": "aaroh-reader-plugins",
+  "description": "Reading and study plugins by Aaroh Tadas",
+  "owner": { "name": "Aaroh Tadas" },
+  "plugins": [
+    {
+      "name": "kamasutra-reader",
+      "source": "./plugins/kamasutra-reader",
+      "description": "Search, read and ask questions of your own copy of the Kamasutra, with page citations. Ships no book text."
+    }
+  ]
+}

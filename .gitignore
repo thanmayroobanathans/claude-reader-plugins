@@ -1,0 +1,6 @@
+*.pdf
+*.epub
+book.json
+*.txt
+!plugins/**/*.txt
+__pycache__/
