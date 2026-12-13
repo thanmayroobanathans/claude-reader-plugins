@@ -4,3 +4,4 @@ book.json
 *.txt
 !plugins/**/*.txt
 __pycache__/
+graphify-out/
